@@ -1,8 +1,9 @@
 # BambuPlotter job resources
 
-These files are the hardware-verified skeleton for movement-only pen-plotter
-jobs on the Bambu Lab A1 mini (verified on firmware v01.08.01.00, LAN-only
-Developer Mode, 2026-07-18).
+These files are the skeleton for movement-only pen-plotter jobs on the
+Bambu Lab A1 series. The A1 mini container was hardware-verified on
+firmware v01.08.01.00, LAN-only Developer Mode, 2026-07-18. The full-size
+A1 templates reuse that container with A1 bed and printer metadata.
 
 ## Why a template exists at all
 
@@ -36,7 +37,10 @@ Two further firmware behaviors matter:
   PlotterJobBuilder replaces `Metadata/plate_1.gcode` and
   `Metadata/plate_1.gcode.md5` inside it for each job.
 - `plate_config_block.txt` — the neutralized CONFIG_BLOCK spliced into every
-  generated plate G-code (extracted from the same verified plate).
+  generated A1 mini plate G-code (extracted from the same verified plate).
+- `plot_container_template_a1.gcode.3mf` and `plate_config_block_a1.txt` —
+  the same layout with Bambu Lab A1 metadata (256×256 mm bed). Used when
+  the calibrated profile is for the full-size A1.
 
 ## Regenerating
 

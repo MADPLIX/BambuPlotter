@@ -9,7 +9,7 @@
 
 namespace Slic3r { namespace Plotter {
 
-// Calibrated machine profile for pen plotting on a Bambu Lab A1 mini.
+// Calibrated machine profile for pen plotting on a Bambu Lab A1 or A1 mini.
 //
 // Coordinate conventions:
 //  - All values are millimeters in the printer's machine coordinate space
@@ -23,7 +23,7 @@ namespace Slic3r { namespace Plotter {
 //    commanded coordinates. Every G0/G1 target must stay inside it.
 //  - `pen_down_z` is the absolute floor: no commanded Z may ever be below it.
 //
-// Homing note: on the A1 mini, Z homing presses the bed against the nozzle.
+// Homing note: on the A1 series, Z homing presses the bed against the nozzle.
 // A side-mounted pen whose tip sits below the nozzle tip would be crushed.
 // The workflow is: home with NO pen attached, then mount the pen; job G-code
 // must not home (see `allow_homing_in_job`, default false).
@@ -74,6 +74,11 @@ struct PlotterToolProfile
     // Permit a single leading G28 in generated jobs. Only safe for pen mounts
     // whose tip clears the bed during Z homing; default is the safe choice.
     bool   allow_homing_in_job = false;
+
+    // Printer this profile was calibrated on. Empty means "infer": a safe
+    // rectangle that fits the A1 mini bed stays on the mini templates,
+    // anything larger uses the full-size A1 templates.
+    std::string printer_model;
 
     // Validity ------------------------------------------------------------
 

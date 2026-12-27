@@ -18,6 +18,14 @@ struct GCodeGenResult
     size_t      path_count    = 0;
 };
 
+// Optional generator flags. LAN Send keeps the default (pen already mounted).
+// File export sets pause_for_pen_mount so the printer stops after its own
+// start sequence and the user can mount the pen before motion begins.
+struct GCodeGenOptions
+{
+    bool pause_for_pen_mount = false;
+};
+
 // Generates movement-only pen-plotter G-code. The output contains exclusively
 // G90 / G0 / G1 (X/Y/Z/F only) / G4 / M400 and comments — no extrusion, no
 // heating, no filament or AMS handling, no tool changes, and by default no
@@ -32,7 +40,8 @@ class PlotterGCodeGenerator
 public:
     // `paths` are in paper space (mm, Y up, origin = calibrated paper origin),
     // ideally already ordered by PathOptimizer.
-    static GCodeGenResult generate(const PlotPaths &paths, const PlotterToolProfile &profile);
+    static GCodeGenResult generate(const PlotPaths &paths, const PlotterToolProfile &profile,
+                                   const GCodeGenOptions &options = {});
 
     // PREVIEW-ONLY variant, NEVER sendable: identical motion to generate(),
     // but pen-down strokes carry synthetic relative extrusion (M83 + E) and

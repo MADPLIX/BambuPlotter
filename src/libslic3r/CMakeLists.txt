@@ -296,6 +296,8 @@ set(lisbslic3r_sources
     Plotter/PlotterGCodeGenerator.hpp
     Plotter/PlotterJobBuilder.cpp
     Plotter/PlotterJobBuilder.hpp
+    Plotter/PlotterMachineEnvelope.cpp
+    Plotter/PlotterMachineEnvelope.hpp
     Plotter/PlotterArtwork.hpp
     Plotter/PlotterPath.hpp
     Plotter/PlotterProject.cpp

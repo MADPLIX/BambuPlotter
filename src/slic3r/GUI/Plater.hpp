@@ -395,6 +395,10 @@ public:
     // "Send plot": pack the last generated result into a gcode.3mf, upload
     // via FTPS and start it (LAN). Asks for confirmation first.
     void send_plot();
+    // Export the last generated plot as .gcode.3mf or plain .gcode so it
+    // can be opened in official Bambu Studio and sent over Wi-Fi/cloud.
+    // The exported job pauses at start (M400 U1) for pen mounting.
+    void export_plot(bool as_gcode_3mf);
     bool plotter_can_generate() const;
     bool plotter_can_send() const;
     // Completion handler of the async Generate (called on the main thread):

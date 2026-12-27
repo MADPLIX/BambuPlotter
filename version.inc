@@ -3,8 +3,9 @@
 
 set(SLIC3R_APP_NAME "BambuStudio")
 # BambuPlotter: separate app key so settings/data live in
-# ~/Library/Application Support/BambuPlotter, never touching an
-# official Bambu Studio installation on the same machine.
+# ~/Library/Application Support/BambuPlotter (macOS) or
+# %APPDATA%\BambuPlotter (Windows), never touching an official
+# Bambu Studio installation on the same machine.
 set(SLIC3R_APP_KEY "BambuPlotter")
 
 if(NOT DEFINED BBL_RELEASE_TO_PUBLIC)

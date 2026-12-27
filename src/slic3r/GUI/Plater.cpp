@@ -20477,7 +20477,7 @@ void Plater::send_plot()
     MachineObject *machine = dev == nullptr ? nullptr : dev->get_selected_machine();
     if (machine == nullptr) {
         MessageDialog dlg(wxGetApp().mainframe,
-                          _L("No printer connected. Connect your A1 mini in the Device tab first."),
+                          _L("No printer connected. Connect your A1 or A1 mini in the Device tab first."),
                           _L("Send plot"), wxOK | wxICON_WARNING);
         dlg.ShowModal();
         return;
@@ -20522,6 +20522,81 @@ void Plater::send_plot()
                        _L("Plot uploaded and started. The printer now runs the job standalone - "
                           "you can disconnect this computer."),
                        _L("Send plot"), wxOK | wxICON_INFORMATION);
+    done.ShowModal();
+}
+
+void Plater::export_plot(bool as_gcode_3mf)
+{
+    if (!plotter_can_send()) {
+        MessageDialog dlg(wxGetApp().mainframe,
+                          _L("Generate the plot first - the artwork or settings changed since the last generation."),
+                          _L("Export plot"), wxOK | wxICON_WARNING);
+        dlg.ShowModal();
+        return;
+    }
+
+    MessageDialog confirm(wxGetApp().mainframe,
+                          _L("Export a movement-only plot file for official Bambu Studio?\n\n"
+                             "The file pauses at job start (M400 U1). Workflow:\n"
+                             "1. Home the printer with the pen REMOVED.\n"
+                             "2. Open the file in official Bambu Studio and send it.\n"
+                             "3. When the printer pauses, mount the pen, then resume.\n\n"
+                             "Never home with the pen mounted. The firmware still preheats "
+                             "the nozzle to about 75 C at job start; heaters are commanded off at the end."),
+                          _L("Export plot"), wxYES_NO | wxICON_QUESTION);
+    if (confirm.ShowModal() != wxID_YES)
+        return;
+
+    std::string job_name = into_u8(get_project_name());
+    if (job_name.empty() || job_name == into_u8(_L("Untitled")))
+        job_name = "plot";
+
+    Plotter::PlotterJobOptions opts;
+    opts.pause_for_pen_mount = true;
+    const Plotter::PlotterJob job = Plotter::PlotterJobBuilder::build(
+        p->plotter.last_paths(), p->plotter.profile(), job_name,
+        resources_dir() + "/plotter", opts);
+    if (!job.ok) {
+        MessageDialog dlg(wxGetApp().mainframe, from_u8(job.error), _L("Export plot"), wxOK | wxICON_ERROR);
+        dlg.ShowModal();
+        return;
+    }
+
+    const wxString wildcard = as_gcode_3mf
+        ? _L("Bambu plot file (*.gcode.3mf)|*.gcode.3mf")
+        : _L("G-code (*.gcode)|*.gcode");
+    const wxString default_name = as_gcode_3mf
+        ? from_u8(job.file_name)
+        : from_u8(job_name + ".gcode");
+    wxFileDialog dlg(wxGetApp().mainframe, _L("Export plot"), wxEmptyString, default_name,
+                     wildcard, wxFD_SAVE | wxFD_OVERWRITE_PROMPT);
+    if (dlg.ShowModal() != wxID_OK)
+        return;
+
+    const std::string path = into_u8(dlg.GetPath());
+    std::ofstream out(path, std::ios::binary | std::ios::trunc);
+    if (!out) {
+        MessageDialog err(wxGetApp().mainframe, _L("Could not write the export file."),
+                          _L("Export plot"), wxOK | wxICON_ERROR);
+        err.ShowModal();
+        return;
+    }
+    if (as_gcode_3mf)
+        out.write(job.container.data(), std::streamsize(job.container.size()));
+    else
+        out << job.plate_gcode;
+    out.close();
+    if (!out) {
+        MessageDialog err(wxGetApp().mainframe, _L("Could not write the export file."),
+                          _L("Export plot"), wxOK | wxICON_ERROR);
+        err.ShowModal();
+        return;
+    }
+
+    MessageDialog done(wxGetApp().mainframe,
+                       _L("Plot exported. Open it in official Bambu Studio and send it over Wi-Fi or cloud.\n\n"
+                          "Home first with the pen off. When the printer pauses, mount the pen and resume."),
+                       _L("Export plot"), wxOK | wxICON_INFORMATION);
     done.ShowModal();
 }
 

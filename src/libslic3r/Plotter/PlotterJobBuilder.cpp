@@ -9,6 +9,7 @@
 #include <miniz.h>
 #include <openssl/md5.h>
 
+#include "PlotterMachineEnvelope.hpp"
 #include "PlotterSafetyValidator.hpp"
 #include "libslic3r_version.h"
 
@@ -91,27 +92,43 @@ std::string PlotterJobBuilder::make_header(const GCodeGenResult &gen, const Plot
     return h.str();
 }
 
+bool PlotterJobBuilder::uses_a1_resources(const PlotterToolProfile &profile)
+{
+    if (!profile.printer_model.empty())
+        return !PlotterMachineEnvelope::for_printer(profile.printer_model).is_a1_mini();
+    // Legacy profiles (no printer_model): a rectangle that fits the A1 mini
+    // bed stays on the hardware-verified mini templates.
+    return profile.max_x > 180. || profile.max_y > 180.;
+}
+
 PlotterJob PlotterJobBuilder::build(const PlotPaths          &paths,
                                     const PlotterToolProfile &profile,
                                     const std::string        &job_name,
-                                    const std::string        &resources_plotter_dir)
+                                    const std::string        &resources_plotter_dir,
+                                    const PlotterJobOptions  &options)
 {
     PlotterJob job;
 
-    const GCodeGenResult gen = PlotterGCodeGenerator::generate(paths, profile);
+    GCodeGenOptions gen_opts;
+    gen_opts.pause_for_pen_mount = options.pause_for_pen_mount;
+    const GCodeGenResult gen = PlotterGCodeGenerator::generate(paths, profile, gen_opts);
     if (!gen.ok) {
         job.error = gen.error;
         return job;
     }
 
+    const bool a1 = uses_a1_resources(profile);
+    const char *config_name   = a1 ? "/plate_config_block_a1.txt" : "/plate_config_block.txt";
+    const char *template_name = a1 ? "/plot_container_template_a1.gcode.3mf" : "/plot_container_template.gcode.3mf";
+
     std::string config_block;
-    if (!read_file(resources_plotter_dir + "/plate_config_block.txt", config_block)) {
-        job.error = "missing resource: plate_config_block.txt in " + resources_plotter_dir;
+    if (!read_file(resources_plotter_dir + config_name, config_block)) {
+        job.error = std::string("missing resource: ") + (config_name + 1) + " in " + resources_plotter_dir;
         return job;
     }
     std::string template_3mf;
-    if (!read_file(resources_plotter_dir + "/plot_container_template.gcode.3mf", template_3mf)) {
-        job.error = "missing resource: plot_container_template.gcode.3mf in " + resources_plotter_dir;
+    if (!read_file(resources_plotter_dir + template_name, template_3mf)) {
+        job.error = std::string("missing resource: ") + (template_name + 1) + " in " + resources_plotter_dir;
         return job;
     }
 

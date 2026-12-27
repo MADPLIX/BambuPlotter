@@ -37,7 +37,8 @@ struct ValidationResult
 //     rectangle, Z within [pen_down_z, pen_up_z], F within (0, 300 mm/s];
 //     the first motion must set F and no XY motion may precede the first Z
 //   - G4 with S/P dwell parameters
-//   - M400 (wait for moves to finish)
+//   - M400 (wait for moves to finish) and M400 U1 (Bambu pause, used by the
+//     export path so the pen can be mounted after the printer's own start)
 //   - M104 S0 and M140 S0 exactly (heaters OFF; the firmware preheats on its
 //     own at job start and only cools down when the job commands it — any
 //     non-zero heater target is rejected)

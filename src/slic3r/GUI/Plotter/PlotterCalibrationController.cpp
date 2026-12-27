@@ -34,6 +34,11 @@ void set_error(std::string *error, const std::string &msg)
 
 PlotterCalibrationController::PlotterCalibrationController() = default;
 
+void PlotterCalibrationController::set_printer_model(const std::string &model_or_id)
+{
+    m_envelope = Plotter::PlotterMachineEnvelope::for_printer(model_or_id);
+}
+
 std::string PlotterCalibrationController::profile_path()
 {
     return data_dir() + "/plotter/plotter_profile.json";
@@ -57,6 +62,13 @@ void PlotterCalibrationController::set_machine(MachineObject *obj)
         m_machine = obj;
         // Position knowledge never survives a machine change.
         m_state = (m_machine == nullptr) ? State::Disconnected : State::NeedsHoming;
+        if (m_machine != nullptr) {
+            std::string model = m_machine->printer_type;
+            const wxString display = m_machine->get_printer_type_display_str();
+            if (!display.empty())
+                model = display.ToUTF8().data();
+            set_printer_model(model);
+        }
     }
 }
 
@@ -90,7 +102,7 @@ void PlotterCalibrationController::update()
             // Homed for real; establish a known position via an absolute
             // park move, after which dead reckoning is valid.
             std::string err;
-            if (send_absolute_move(Vec3d(PARK_X, PARK_Y, PARK_Z), xy_speed, &err))
+            if (send_absolute_move(Vec3d(m_envelope.park_x, m_envelope.park_y, m_envelope.park_z), xy_speed, &err))
                 m_state = State::Parking;
             else
                 m_state = State::NeedsHoming;
@@ -99,7 +111,7 @@ void PlotterCalibrationController::update()
     case State::Parking:
         // The park move is absolute: once sent, the commanded position IS the
         // park position (M400 in the move drains the queue before new moves).
-        m_position = Vec3d(PARK_X, PARK_Y, PARK_Z);
+        m_position = Vec3d(m_envelope.park_x, m_envelope.park_y, m_envelope.park_z);
         m_state    = State::Ready;
         break;
     case State::NeedsHoming:
@@ -129,7 +141,7 @@ bool PlotterCalibrationController::home(std::string *error)
         return false;
     }
     if (m_pen_mounted) {
-        // On the A1 mini, Z homing presses the bed against the toolhead; a
+        // On the A1 series, Z homing presses the bed against the toolhead; a
         // side-mounted pen whose tip sits below the nozzle would be crushed.
         set_error(error, "homing is disabled while the pen is mounted — remove the pen first");
         return false;
@@ -159,7 +171,7 @@ bool PlotterCalibrationController::sync_position(std::string *error)
     // commanded position IS the position. Park Z keeps a mounted pen tip
     // well above the bed.
     std::string err;
-    if (!send_absolute_move(Vec3d(PARK_X, PARK_Y, PARK_Z), xy_speed, &err)) {
+    if (!send_absolute_move(Vec3d(m_envelope.park_x, m_envelope.park_y, m_envelope.park_z), xy_speed, &err)) {
         set_error(error, err);
         return false;
     }
@@ -203,9 +215,9 @@ bool PlotterCalibrationController::move_to(const Vec3d &target, double speed_mm_
     if (!ensure_ready(error))
         return false;
     Vec3d t = target;
-    t.x() = std::clamp(t.x(), ENVELOPE_MIN_X, ENVELOPE_MAX_X);
-    t.y() = std::clamp(t.y(), ENVELOPE_MIN_Y, ENVELOPE_MAX_Y);
-    t.z() = std::clamp(t.z(), z_floor, ENVELOPE_MAX_Z);
+    t.x() = std::clamp(t.x(), m_envelope.min_x, m_envelope.max_x);
+    t.y() = std::clamp(t.y(), m_envelope.min_y, m_envelope.max_y);
+    t.z() = std::clamp(t.z(), z_floor, m_envelope.max_z);
     if (!send_absolute_move(t, speed_mm_s, error))
         return false;
     m_position = t;
@@ -302,7 +314,8 @@ bool PlotterCalibrationController::capture_nozzle_over_mark(std::string *error)
 
 bool PlotterCalibrationController::finalize(std::string *error)
 {
-    m_profile.calibrated = true;
+    m_profile.printer_model = m_envelope.printer_model;
+    m_profile.calibrated    = true;
     const std::string reason = m_profile.invalid_reason();
     if (!reason.empty()) {
         m_profile.calibrated = false;

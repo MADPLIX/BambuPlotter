@@ -1,6 +1,7 @@
 # BambuPlotter release pipeline: push a tag like v0.1.0 (or run manually)
 # and this builds the macOS Apple Silicon app, packs it into a DMG and
-# attaches it to the GitHub Release for that tag.
+# attaches it to the GitHub Release for that tag. Windows x64 packages
+# are produced by windows.yml on the same tags.
 #
 # Tool pins (Xcode 15.4, CMake 3.31, single-purpose brew packages) mirror
 # upstream Bambu Studio CI - newer CMake breaks the build. The dependency
