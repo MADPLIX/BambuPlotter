@@ -60,7 +60,7 @@ jobs:
         run: |
           mkdir build
           cd build
-          cmake .. -G "Visual Studio 18 2026" -A x64 -DBBL_RELEASE_TO_PUBLIC=1 -DBBL_INTERNAL_TESTING=0 -DCMAKE_PREFIX_PATH="%GITHUB_WORKSPACE%\deps\build\BambuStudio_dep\usr\local" -DCMAKE_INSTALL_PREFIX="%GITHUB_WORKSPACE%\install-dir" -DCMAKE_BUILD_TYPE=Release
+          cmake .. -G "Visual Studio 18 2026" -A x64 -DBBL_RELEASE_TO_PUBLIC=1 -DBBL_INTERNAL_TESTING=0 -DSLIC3R_BUILD_TESTS=ON -DCMAKE_PREFIX_PATH="%GITHUB_WORKSPACE%\deps\build\BambuStudio_dep\usr\local" -DCMAKE_INSTALL_PREFIX="%GITHUB_WORKSPACE%\install-dir" -DCMAKE_BUILD_TYPE=Release
           cmake --build . --target plotter_tests --config Release -- -m
           cmake --build . --target install --config Release -- -m
 

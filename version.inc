@@ -12,7 +12,9 @@ if(NOT DEFINED BBL_RELEASE_TO_PUBLIC)
 set(BBL_RELEASE_TO_PUBLIC "0")
 endif()
 if(NOT DEFINED BBL_INTERNAL_TESTING)
-set(BBL_INTERNAL_TESTING "1")
+# BambuPlotter is a public app: keep settings in BambuPlotter, not
+# BambuPlotterInternal, even when CMake is invoked without extra flags.
+set(BBL_INTERNAL_TESTING "0")
 endif()
 
 # The build_version should start from 50 in master branch
