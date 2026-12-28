@@ -67,7 +67,7 @@ jobs:
       - name: Run plotter tests
         shell: pwsh
         run: |
-          $env:PATH = "$env:GITHUB_WORKSPACE\deps\build\BambuStudio_dep\usr\local\bin;$env:GITHUB_WORKSPACE\install-dir;$env:PATH"
+          $env:PATH = "$env:GITHUB_WORKSPACE\deps\build\BambuStudio_dep\usr\local\bin;$env:GITHUB_WORKSPACE\build\src\Release;$env:GITHUB_WORKSPACE\install-dir;$env:PATH"
           $candidates = @(
             "build\tests\libslic3r\Release\plotter_tests.exe",
             "build\tests\Release\plotter_tests.exe"
