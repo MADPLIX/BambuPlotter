@@ -97,7 +97,8 @@ PlotPaths PlotterGCodeGenerator::test_square(double size, const Vec2d &corner)
     return PlotPaths{square};
 }
 
-GCodeGenResult PlotterGCodeGenerator::generate(const PlotPaths &paths, const PlotterToolProfile &profile)
+GCodeGenResult PlotterGCodeGenerator::generate(const PlotPaths &paths, const PlotterToolProfile &profile,
+                                               const GCodeGenOptions &options)
 {
     GCodeGenResult result;
 
@@ -149,11 +150,18 @@ GCodeGenResult PlotterGCodeGenerator::generate(const PlotPaths &paths, const Plo
         g << "G28\n";
     g << "M400\n"
       << "G90\n";
+    if (options.pause_for_pen_mount) {
+        // Bambu pause (machine_pause_gcode). The firmware may home and
+        // preheat on its own when a job starts; pausing here lets the user
+        // mount the pen only after that start sequence, then resume.
+        g << "; PAUSE: mount the pen now, then resume the job on the printer\n"
+          << "M400 U1\n";
+    }
 
     emit_plot_moves(g, machine_paths, profile, 0., result);
 
     // Present the finished sheet: pen high first (upward-only, always safe),
-    // then the bed slides to max Y — on the A1 mini that pushes the paper
+    // then the bed slides to max Y — on the A1 series that pushes the paper
     // toward the user for easy removal. Both targets stay inside the
     // calibrated limits the validator enforces.
     g << "G1 Z" << fmt(profile.present_z()) << " F" << feed_mm_min(profile.travel_speed) << "\n"

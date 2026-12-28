@@ -4,6 +4,7 @@
 #include <functional>
 #include <string>
 
+#include "libslic3r/Plotter/PlotterMachineEnvelope.hpp"
 #include "libslic3r/Plotter/PlotterToolProfile.hpp"
 #include "libslic3r/Point.hpp"
 
@@ -13,8 +14,8 @@ class MachineObject;
 
 namespace GUI {
 
-// Drives the manual plotter calibration on a connected A1 mini and owns the
-// persistent PlotterToolProfile.
+// Drives the manual plotter calibration on a connected A1 or A1 mini and owns
+// the persistent PlotterToolProfile.
 //
 // Position model: the printer does not report live XYZ over MQTT (only
 // home-flags), so this controller dead-reckons. After homing it commands an
@@ -40,15 +41,9 @@ public:
         Ready,          // position known, jogs allowed
     };
 
-    // A1 mini machine envelope (mm) with conservative margins.
-    static constexpr double ENVELOPE_MIN_X = 0.;
-    static constexpr double ENVELOPE_MAX_X = 178.;
-    static constexpr double ENVELOPE_MIN_Y = 0.;
-    static constexpr double ENVELOPE_MAX_Y = 178.;
-    static constexpr double ENVELOPE_MAX_Z = 170.;
-    static constexpr double PARK_X = 90.;
-    static constexpr double PARK_Y = 90.;
-    static constexpr double PARK_Z = 30.;
+    const Plotter::PlotterMachineEnvelope &envelope() const { return m_envelope; }
+    // Select A1 vs A1 mini bounds from a model name, display name or id.
+    void set_printer_model(const std::string &model_or_id);
 
     PlotterCalibrationController();
 
@@ -131,6 +126,7 @@ private:
 
     MachineObject     *m_machine = nullptr;
     Plotter::PlotterToolProfile m_profile;
+    Plotter::PlotterMachineEnvelope m_envelope = Plotter::PlotterMachineEnvelope::for_printer("Bambu Lab A1");
     State              m_state = State::Disconnected;
     Vec3d              m_position{0., 0., 0.};
     bool               m_pen_mounted = false;

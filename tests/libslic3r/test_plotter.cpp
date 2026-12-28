@@ -11,6 +11,7 @@
 #include "libslic3r/Plotter/PlotterArtwork.hpp"
 #include "libslic3r/Plotter/PlotterGCodeGenerator.hpp"
 #include "libslic3r/Plotter/PlotterJobBuilder.hpp"
+#include "libslic3r/Plotter/PlotterMachineEnvelope.hpp"
 #include "libslic3r/Plotter/PlotterPath.hpp"
 #include "libslic3r/Plotter/PlotterProject.hpp"
 #include "libslic3r/Plotter/PlotterSafetyValidator.hpp"
@@ -20,6 +21,10 @@
 #include "libslic3r/PNGReadWrite.hpp"
 
 #include <boost/filesystem.hpp>
+
+#include <cctype>
+#include <cstdlib>
+#include <sstream>
 
 using namespace Slic3r;
 using namespace Slic3r::Plotter;
@@ -105,6 +110,7 @@ TEST_CASE("Plotter: profile JSON round trip", "[Plotter]")
     CHECK(q.pen_contact_z == Approx(p.pen_contact_z));
     CHECK(q.pen_down_z == Approx(p.pen_down_z));
     CHECK(q.allow_homing_in_job == p.allow_homing_in_job);
+    CHECK(q.printer_model == p.printer_model);
     REQUIRE(q.is_valid());
 
     PlotterToolProfile bad;
@@ -1087,4 +1093,137 @@ TEST_CASE("Plotter: cold 20mm square end-to-end (software half)", "[Plotter]")
     INFO(validation.summary());
     REQUIRE(validation.ok);
     CHECK(gen.draw_length == Approx(80.));
+}
+
+namespace {
+
+bool executable_has_unsafe_heat_or_motion(const std::string &gcode)
+{
+    std::istringstream is(gcode);
+    std::string        raw;
+    while (std::getline(is, raw)) {
+        if (!raw.empty() && raw.back() == '\r')
+            raw.pop_back();
+        std::string line = raw;
+        if (const size_t semicolon = line.find(';'); semicolon != std::string::npos)
+            line.resize(semicolon);
+        // trim
+        const auto first = line.find_first_not_of(" \t");
+        if (first == std::string::npos)
+            continue;
+        line = line.substr(first);
+        std::string cmd = line.substr(0, line.find_first_of(" \t"));
+        for (char &c : cmd)
+            c = char(std::toupper((unsigned char) c));
+        if (cmd == "G28")
+            return true;
+        if (cmd == "M109" || cmd == "M190")
+            return true;
+        if (cmd == "M104" || cmd == "M140") {
+            // Only heaters-off is allowed.
+            if (line.find("S0") == std::string::npos || line.find("S0.") != std::string::npos)
+                return true;
+            // Reject non-zero like S05 / S10; S0 and S0.0 are fine.
+            const size_t s = line.find('S');
+            if (s != std::string::npos) {
+                const double v = std::atof(line.c_str() + s + 1);
+                if (v != 0.)
+                    return true;
+            }
+        }
+        if (cmd == "G0" || cmd == "G1") {
+            std::istringstream ws(line);
+            std::string        w;
+            ws >> w;
+            while (ws >> w) {
+                if (!w.empty() && (w[0] == 'E' || w[0] == 'e'))
+                    return true;
+            }
+        }
+    }
+    return false;
+}
+
+PlotterToolProfile a1_profile()
+{
+    PlotterToolProfile p;
+    p.calibrated    = true;
+    p.printer_model = "Bambu Lab A1";
+    p.pen_offset    = Vec2d(35., 0.);
+    p.paper_origin  = Vec2d(40., 40.);
+    p.min_x         = 20.;
+    p.max_x         = 230.;
+    p.min_y         = 20.;
+    p.max_y         = 230.;
+    p.pen_up_z      = 10.;
+    p.pen_contact_z = 3.;
+    p.pen_down_z    = 2.5;
+    return p;
+}
+
+} // namespace
+
+TEST_CASE("Plotter: A1 envelope is the full-size 256 mm bed", "[Plotter]")
+{
+    const PlotterMachineEnvelope a1 = PlotterMachineEnvelope::for_printer("N2S");
+    CHECK(a1.printer_model == "Bambu Lab A1");
+    CHECK(a1.bed_x == Approx(256.));
+    CHECK(a1.bed_y == Approx(256.));
+    CHECK(a1.max_x == Approx(254.));
+    CHECK(a1.max_y == Approx(254.));
+    CHECK_FALSE(a1.is_a1_mini());
+
+    const PlotterMachineEnvelope named = PlotterMachineEnvelope::for_printer("Bambu Lab A1");
+    CHECK(named.max_x == Approx(254.));
+
+    const PlotterMachineEnvelope mini = PlotterMachineEnvelope::for_printer("Bambu Lab A1 mini");
+    CHECK(mini.is_a1_mini());
+    CHECK(mini.bed_x == Approx(180.));
+    CHECK(mini.max_x == Approx(178.));
+}
+
+TEST_CASE("Plotter: A1 jobs contain no heating, extrusion or homing", "[Plotter]")
+{
+    const std::string resources_dir = std::string(TEST_DATA_DIR) + "/../../resources/plotter";
+    PlotterToolProfile profile = a1_profile();
+    REQUIRE(profile.is_valid());
+    REQUIRE(PlotterJobBuilder::uses_a1_resources(profile));
+
+    const PlotPaths square = PlotterGCodeGenerator::test_square(40., Vec2d(10., 10.));
+    const PlotterJob lan = PlotterJobBuilder::build(square, profile, "a1 lan square", resources_dir);
+    INFO(lan.error);
+    REQUIRE(lan.ok);
+    CHECK(lan.plate_gcode.find("Bambu Lab A1 mini") == std::string::npos);
+    CHECK(lan.plate_gcode.find("printer_model = Bambu Lab A1") != std::string::npos);
+    CHECK(lan.plate_gcode.find("printable_area = 0x0,256x0,256x256,0x256") != std::string::npos);
+    CHECK_FALSE(executable_has_unsafe_heat_or_motion(lan.plate_gcode));
+    CHECK(PlotterSafetyValidator::validate(lan.plate_gcode, profile).ok);
+    CHECK(lan.plate_gcode.find("M104 S0") != std::string::npos);
+    CHECK(lan.plate_gcode.find("M140 S0") != std::string::npos);
+    CHECK(lan.plate_gcode.find("G28") == std::string::npos);
+
+    PlotterJobOptions export_opts;
+    export_opts.pause_for_pen_mount = true;
+    const PlotterJob exported = PlotterJobBuilder::build(
+        square, profile, "a1 export square", resources_dir, export_opts);
+    INFO(exported.error);
+    REQUIRE(exported.ok);
+    CHECK(exported.plate_gcode.find("M400 U1") != std::string::npos);
+    CHECK_FALSE(executable_has_unsafe_heat_or_motion(exported.plate_gcode));
+    CHECK(PlotterSafetyValidator::validate(exported.plate_gcode, profile).ok);
+}
+
+TEST_CASE("Plotter: validator accepts Bambu pause and still rejects heat", "[Plotter]")
+{
+    const PlotterToolProfile profile = a1_profile();
+    const std::string good =
+        "G90\nM400 U1\nG1 Z10 F600\nG1 X40 Y40 F4800\nG1 Z10 F600\nM104 S0\nM140 S0\n";
+    CHECK(PlotterSafetyValidator::validate(good, profile).ok);
+
+    CHECK_FALSE(PlotterSafetyValidator::validate(
+        "G90\nG1 Z10 F600\nG1 X40 Y40 F4800\nG1 Z10 F600\nM104 S75\n", profile).ok);
+    CHECK_FALSE(PlotterSafetyValidator::validate(
+        "G90\nG1 Z10 F600\nG1 X40 Y40 E1 F4800\nG1 Z10 F600\n", profile).ok);
+    CHECK_FALSE(PlotterSafetyValidator::validate(
+        "G28\nG90\nG1 Z10 F600\nG1 X40 Y40 F4800\nG1 Z10 F600\n", profile).ok);
 }

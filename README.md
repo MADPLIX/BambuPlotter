@@ -6,9 +6,9 @@
 
 **Turn your Bambu Lab 3D printer into a pen plotter — with the exact experience of preparing a print in Bambu Studio.**
 
-![Printer](https://img.shields.io/badge/printers-Bambu%20Lab%20(tested%20on%20A1%20mini)-6E8CA0)
-![Platform](https://img.shields.io/badge/platform-macOS%20Apple%20Silicon-6E8CA0)
-![Connection](https://img.shields.io/badge/connection-LAN%20Developer%20Mode-6E8CA0)
+![Printer](https://img.shields.io/badge/printers-Bambu%20Lab%20A1%20%2F%20A1%20mini-6E8CA0)
+![Platform](https://img.shields.io/badge/platform-macOS%20Apple%20Silicon%20%7C%20Windows%20x64-6E8CA0)
+![Connection](https://img.shields.io/badge/connection-LAN%20Developer%20Mode%20%7C%20file%20export-6E8CA0)
 ![Base](https://img.shields.io/badge/fork%20of-Bambu%20Studio%20v02.08.01.55-6E8CA0)
 
 BambuPlotter is a fork of [Bambu Studio](https://github.com/bambulab/BambuStudio) that replaces the 3D-printing workflow with a **plotter-first** one: import an SVG or PNG, place it on the plate with the native gizmos, hit **Generate plot**, preview the pen paths as ink on paper, and **Send plot** — your printer draws it with a real pen, standalone, and hands you the sheet when it's done.
@@ -32,6 +32,26 @@ xattr -cr /Applications/BambuPlotter.app
 ```
 
 Requires an Apple Silicon Mac. You can also build from source — see [Building](#building).
+
+### Windows (x64)
+
+Download `BambuPlotter-<version>-windows-x64.zip` from [Releases](https://github.com/MADPLIX/BambuPlotter/releases) or from the **Windows** GitHub Actions run, unpack it, and start `BambuPlotter.exe`.
+
+Settings live in `%APPDATA%\BambuPlotter`. This never writes into an official Bambu Studio installation.
+
+1. In the Prepare sidebar, select **Bambu Lab A1** (256×256 mm) or **Bambu Lab A1 mini** (180×180 mm) so the plate matches the printer.
+2. Print a rigid pen holder (the [A1 Plotter Module](https://makerworld.com/en/models/2433877-a1-plotter-module) fits the A1 series).
+3. **Never home the printer with the pen mounted.** Z-homing presses the bed against the toolhead and will crush a pen whose tip sits below the nozzle.
+
+**Send path A — LAN Developer Mode.** On the printer, enable LAN-Only Mode and Developer Mode, note the access code, connect in the Device tab, calibrate, Generate plot, Send plot. Jobs only move axes: no extrusion, no homing, heaters only commanded off (`M104 S0` / `M140 S0`).
+
+**Send path B — export for official Bambu Studio.** After Generate plot, use **File → Export → Export plot as .gcode.3mf** (or `.gcode`). Open that file in official Bambu Studio and send it over Wi-Fi or cloud. The exported job pauses at start (`M400 U1`):
+
+1. Home the printer with the pen **removed**.
+2. Send the exported file.
+3. When the printer pauses, mount the pen, then resume.
+
+The Bambu firmware still preheats the nozzle to about **75 °C** at job start; that cannot be disabled. Every plotter job turns heaters off at the end.
 
 ---
 
@@ -70,6 +90,7 @@ The calibrated paper area appears on the plate as a white sheet. Reopening the w
 2. Tune **Pen** (tip width, speeds) and **Fill** (hatching on/off, pattern, spacing × tip width, angle) in the sidebar. Tip width drives hatch density — a 0.5 mm pen fills denser than a 0.8 mm one.
 3. **Generate plot** — the plotter's "slice". The Preview shows ink on paper with stroke count, drawing/travel length, and a time estimate. Moving anything makes the plot stale until you regenerate — the printer always runs exactly what you previewed.
 4. **Send plot** — confirm, and the job uploads and starts. The printer runs it standalone (you can disconnect). At the end, the pen lifts and the bed slides forward to present the sheet. Heaters are commanded off at the end of every job.
+5. **Export plot** *(optional)* — File → Export writes a `.gcode.3mf` or `.gcode` you can open in official Bambu Studio. That file pauses at start so the pen can be mounted after the printer's own start sequence. See [Windows](#windows-x64) for the full export workflow.
 
 ## Demos
 
@@ -79,8 +100,8 @@ The calibrated paper area appears on the plate as a white sheet. Reopening the w
 
 ## Limitations
 
-- **Hardware**: built for Bambu Lab printers; hardware-tested on the **A1 mini** so far. Other models should work the same way (the wizard calibrates to *your* machine), but bring patience for the first supervised plot — and please report back.
-- **Platform**: builds and runs on **macOS (Apple Silicon)**; other platforms untested.
+- **Hardware**: built for Bambu Lab A1 series printers. Hardware-tested on the **A1 mini**; the full-size **A1** uses the same workflow with a 256×256 mm bed and matching job templates. Supervise the first plot on a new machine.
+- **Platform**: **macOS (Apple Silicon)** and **Windows x64**.
 - **Firmware preheat**: Bambu firmware preheats the nozzle to ~75 °C at job start on its own — this cannot be disabled. It's harmless with a side-mounted pen, and every job explicitly turns heaters off at the end.
 - **One pen per plot**: no multi-color/multi-pen passes (yet). SVG colors are interpreted as ink (dark) vs. paper (light).
 - **Fine detail is physics-bound**: white gaps narrower than the pen tip can't survive on paper — use a finer pen for detailed line art.
@@ -101,7 +122,18 @@ CMAKE_BUILD_PARALLEL_LEVEL=10 ./BuildMac.sh -s -a arm64 -x -b
 
 The packaged app lands at `build/arm64/BambuStudio/BambuPlotter.app`. Engine tests: build and run the `plotter_tests` target.
 
-BambuPlotter keeps its settings in `~/Library/Application Support/BambuPlotter` — it never touches an official Bambu Studio installation on the same machine.
+Windows x64 (Visual Studio 2022 or 2026, CMake, Strawberry Perl):
+
+```bat
+build_win.bat -d deps\build\BambuStudio_dep -s all -c Release
+cmake --build build --target plotter_tests --config Release
+cmake --install build --config Release --prefix install-dir
+powershell -File scripts\package_windows.ps1 -InstallDir install-dir -OutZip BambuPlotter-windows-x64.zip
+```
+
+Pass `-DBBL_INTERNAL_TESTING=0` if you configure CMake by hand, otherwise settings land in `%APPDATA%\BambuPlotterInternal`.
+
+BambuPlotter keeps its settings in `~/Library/Application Support/BambuPlotter` on macOS and `%APPDATA%\BambuPlotter` on Windows — it never touches an official Bambu Studio installation on the same machine.
 
 ## Contributing
 

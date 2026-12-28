@@ -1779,6 +1779,9 @@ bool MainFrame::can_export_gcode() const
     if (m_plater == nullptr)
         return false;
 
+    if (Plater::plotter_mode())
+        return m_plater->plotter_can_send();
+
     if (m_plater->model().objects.empty())
         return false;
 
@@ -2996,6 +2999,18 @@ void MainFrame::init_menubar_as_editor()
 
 
         wxMenu* export_menu = new wxMenu();
+        if (Plater::plotter_mode()) {
+            append_menu_item(export_menu, wxID_ANY, _L("Export plot as .gcode.3mf") + dots,
+                _L("Export a Bambu-compatible plot file for official Bambu Studio"),
+                [this](wxCommandEvent&) { if (m_plater) m_plater->export_plot(true); },
+                "menu_export_sliced_file", nullptr,
+                [this]() { return can_export_gcode(); }, this);
+            append_menu_item(export_menu, wxID_ANY, _L("Export plot as .gcode") + dots,
+                _L("Export the movement-only plot G-code"),
+                [this](wxCommandEvent&) { if (m_plater) m_plater->export_plot(false); },
+                "menu_export_gcode", nullptr,
+                [this]() { return can_export_gcode(); }, this);
+        }
         // BBS export as STL
         append_menu_item(export_menu, wxID_ANY, _L("Export all objects as one STL") + dots, _L("Export all objects as one STL"),
             [this](wxCommandEvent&) { if (m_plater) m_plater->export_stl(); }, "menu_export_stl", nullptr,

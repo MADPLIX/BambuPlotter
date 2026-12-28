@@ -59,6 +59,7 @@ std::string PlotterToolProfile::serialize_json() const
     j["hatch_spacing_factor"] = hatch_spacing_factor;
     j["hatch_angle"]          = hatch_angle;
     j["allow_homing_in_job"] = allow_homing_in_job;
+    j["printer_model"]       = printer_model;
     return j.dump(4);
 }
 
@@ -89,6 +90,7 @@ bool PlotterToolProfile::deserialize_json(const std::string &json_text, std::str
         p.hatch_spacing_factor = j.value("hatch_spacing_factor", 0.9);
         p.hatch_angle          = j.value("hatch_angle", 45.);
         p.allow_homing_in_job = j.value("allow_homing_in_job", false);
+        p.printer_model       = j.value("printer_model", std::string());
         *this = p;
         return true;
     } catch (const std::exception &e) {

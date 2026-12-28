@@ -3,15 +3,18 @@
 
 set(SLIC3R_APP_NAME "BambuStudio")
 # BambuPlotter: separate app key so settings/data live in
-# ~/Library/Application Support/BambuPlotter, never touching an
-# official Bambu Studio installation on the same machine.
+# ~/Library/Application Support/BambuPlotter (macOS) or
+# %APPDATA%\BambuPlotter (Windows), never touching an official
+# Bambu Studio installation on the same machine.
 set(SLIC3R_APP_KEY "BambuPlotter")
 
 if(NOT DEFINED BBL_RELEASE_TO_PUBLIC)
 set(BBL_RELEASE_TO_PUBLIC "0")
 endif()
 if(NOT DEFINED BBL_INTERNAL_TESTING)
-set(BBL_INTERNAL_TESTING "1")
+# BambuPlotter is a public app: keep settings in BambuPlotter, not
+# BambuPlotterInternal, even when CMake is invoked without extra flags.
+set(BBL_INTERNAL_TESTING "0")
 endif()
 
 # The build_version should start from 50 in master branch

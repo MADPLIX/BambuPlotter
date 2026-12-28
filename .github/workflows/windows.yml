@@ -1,0 +1,101 @@
+# BambuPlotter Windows x64 build. Produces a portable zip on pushes to
+# master, version tags, pull requests, and manual runs. Tag builds also
+# attach the zip to the GitHub Release.
+name: Windows
+
+on:
+  push:
+    branches: [master, main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows-x64:
+    runs-on: windows-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup MSVC
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Install packaging tools
+        run: |
+          choco install strawberryperl -y
+          choco install pkgconfiglite -y
+          choco install nsis -y
+
+      - name: Free disk space
+        shell: pwsh
+        run: |
+          Remove-Item -Recurse -Force "$env:AGENT_TOOLSDIRECTORY/jdk","$env:AGENT_TOOLSDIRECTORY/go","$env:AGENT_TOOLSDIRECTORY/Ruby" -ErrorAction SilentlyContinue
+          Get-PSDrive C | Select-Object Used,Free
+
+      - name: Restore dependency cache
+        id: deps-cache
+        uses: actions/cache@v4
+        with:
+          path: deps/build/BambuStudio_dep
+          key: deps-windows-x64-${{ hashFiles('deps/**/*.cmake', 'deps/**/CMakeLists.txt', 'deps/**/*.patch') }}
+
+      - name: Build dependencies
+        if: steps.deps-cache.outputs.cache-hit != 'true'
+        shell: cmd
+        run: |
+          cmake --version
+          mkdir deps\build
+          cd deps\build
+          cmake ../ -G "Visual Studio 18 2026" -A x64 -DDESTDIR="./BambuStudio_dep" -DCMAKE_BUILD_TYPE=Release -DDEP_DEBUG=OFF
+          msbuild /m ALL_BUILD.vcxproj /p:Configuration=Release
+
+      - name: Build BambuPlotter
+        shell: cmd
+        run: |
+          mkdir build
+          cd build
+          cmake .. -G "Visual Studio 18 2026" -A x64 -DBBL_RELEASE_TO_PUBLIC=1 -DBBL_INTERNAL_TESTING=0 -DSLIC3R_BUILD_TESTS=ON -DCMAKE_PREFIX_PATH="%GITHUB_WORKSPACE%\deps\build\BambuStudio_dep\usr\local" -DCMAKE_INSTALL_PREFIX="%GITHUB_WORKSPACE%\install-dir" -DCMAKE_BUILD_TYPE=Release
+          cmake --build . --target plotter_tests --config Release -- -m
+          cmake --build . --target install --config Release -- -m
+          if exist "C:\Strawberry\c\bin\libiconv-2__.dll" copy /Y "C:\Strawberry\c\bin\libiconv-2__.dll" "%GITHUB_WORKSPACE%\install-dir\libiconv-2__.dll"
+
+      - name: Run plotter tests
+        shell: pwsh
+        run: |
+          $env:PATH = "$env:GITHUB_WORKSPACE\deps\build\BambuStudio_dep\usr\local\bin;$env:GITHUB_WORKSPACE\build\src\Release;$env:GITHUB_WORKSPACE\install-dir;$env:PATH"
+          $candidates = @(
+            "build\tests\libslic3r\Release\plotter_tests.exe",
+            "build\tests\Release\plotter_tests.exe"
+          )
+          $exe = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $exe) { throw "plotter_tests.exe not found" }
+          & $exe
+          if ($LASTEXITCODE -ne 0) { throw "plotter_tests failed: $LASTEXITCODE" }
+
+      - name: Package portable zip
+        shell: pwsh
+        run: |
+          $ver = "${{ github.sha }}".Substring(0, 7)
+          if ("${{ github.ref }}".StartsWith("refs/tags/")) { $ver = "${{ github.ref_name }}" }
+          $zip = "BambuPlotter-$ver-windows-x64.zip"
+          powershell -File scripts/package_windows.ps1 -InstallDir install-dir -OutZip $zip
+          echo "ZIP=$zip" | Out-File -Append -FilePath $env:GITHUB_ENV -Encoding utf8
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BambuPlotter-windows-x64
+          path: BambuPlotter-*-windows-x64.zip
+
+      - name: Attach zip to the release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: BambuPlotter-*-windows-x64.zip

@@ -2536,8 +2536,8 @@ void GUI_App::init_app_config()
 
 	// Set the Slic3r data directory at the Slic3r XS module.
 	// Unix: ~/ .Slic3r
-	// Windows : "C:\Users\username\AppData\Roaming\Slic3r" or "C:\Documents and Settings\username\Application Data\Slic3r"
-	// Mac : "~/Library/Application Support/Slic3r"
+	// Windows : "C:\Users\username\AppData\Roaming\BambuPlotter"
+	// Mac : "~/Library/Application Support/BambuPlotter"
 
     if (data_dir().empty()) {
         #ifndef __linux__

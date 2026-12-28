@@ -1,0 +1,32 @@
+# Never build tiffgt. Strawberry Perl puts a MinGW libglut.a on PATH, CMake
+# then thinks GLUT is available, and MSVC fails looking for freeglut.lib.
+set(_file "${CMAKE_CURRENT_SOURCE_DIR}/tools/CMakeLists.txt")
+if(NOT EXISTS "${_file}")
+  set(_file "tools/CMakeLists.txt")
+endif()
+file(READ "${_file}" _txt)
+string(REPLACE "\r\n" "\n" _txt "${_txt}")
+if(_txt MATCHES "BambuPlotter: skip tiffgt")
+  return()
+endif()
+set(_old "if(HAVE_OPENGL)
+  if(OPENGL_INCLUDE_DIR)
+    include_directories(\${OPENGL_INCLUDE_DIR})
+  endif()
+  if(GLUT_INCLUDE_DIR)
+    include_directories(\${GLUT_INCLUDE_DIR})
+  endif()
+
+  add_executable(tiffgt tiffgt.c)
+  target_link_libraries(tiffgt tiff port \${GLUT_LIBRARIES} \${OPENGL_LIBRARIES})
+
+  install(TARGETS tiffgt
+          RUNTIME DESTINATION \"\${CMAKE_INSTALL_FULL_BINDIR}\")
+endif()")
+set(_new "# BambuPlotter: skip tiffgt (needs freeglut; unused by the plotter)")
+string(FIND "${_txt}" "${_old}" _idx)
+if(_idx EQUAL -1)
+  message(FATAL_ERROR "Could not find tiffgt block in ${_file}")
+endif()
+string(REPLACE "${_old}" "${_new}" _txt "${_txt}")
+file(WRITE "${_file}" "${_txt}")

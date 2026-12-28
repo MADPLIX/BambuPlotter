@@ -149,8 +149,16 @@ ValidationResult PlotterSafetyValidator::validate(const std::string &gcode, cons
         }
 
         if (cmd == "M400") {
-            if (words.size() > 1)
-                add_issue(line, "M400 takes no parameters");
+            // Bare M400 waits for motion. M400 U1 is the Bambu pause used by
+            // exported jobs so the pen can be mounted after firmware start.
+            if (words.size() == 1)
+                continue;
+            double u = -1.;
+            const bool pause = words.size() == 2 &&
+                               std::toupper((unsigned char) words[1][0]) == 'U' &&
+                               parse_number(words[1].substr(1), u) && u == 1.;
+            if (!pause)
+                add_issue(line, "M400 only accepts no parameters or 'U1' (Bambu pause)");
             continue;
         }
 

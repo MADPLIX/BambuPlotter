@@ -12,7 +12,7 @@ class MachineObject;
 
 namespace GUI {
 
-// Uploads a built plotter job to a LAN-connected A1 mini and starts it, using
+// Uploads a built plotter job to a LAN-connected A1 / A1 mini and starts it, using
 // the exact sequence verified on hardware:
 //   1. write the container to a temp .gcode.3mf
 //   2. NetworkAgent::start_local_print (FTPS upload + MQTT project_file)

@@ -7,6 +7,7 @@
 #include <boost/filesystem.hpp>
 #include <boost/format.hpp>
 
+#include "libslic3r/PresetBundle.hpp"
 #include "libslic3r/Utils.hpp"
 #include "slic3r/GUI/DeviceCore/DevManager.h"
 #include "slic3r/GUI/GUI_App.hpp"
@@ -161,7 +162,7 @@ void PlotterConfigPanel::on_calibrate(wxCommandEvent &)
     DeviceManager *dev = wxGetApp().getDeviceManager();
     MachineObject *machine = dev == nullptr ? nullptr : dev->get_selected_machine();
     if (machine == nullptr) {
-        MessageDialog dlg(this, _L("No printer connected. Connect your A1 mini in the Device tab first."),
+        MessageDialog dlg(this, _L("No printer connected. Connect your A1 or A1 mini in the Device tab first."),
                           _L("Plotter calibration"), wxOK | wxICON_WARNING);
         dlg.ShowModal();
         return;
@@ -170,6 +171,11 @@ void PlotterConfigPanel::on_calibrate(wxCommandEvent &)
     // Bind the wizard to the app-owned controller so its position/captures
     // persist across opens (no re-home on every reopen).
     PlotterController *controller = wxGetApp().plater()->plotter_controller();
+    if (wxGetApp().preset_bundle != nullptr) {
+        const std::string model = wxGetApp().preset_bundle->printers.get_edited_preset().config.opt_string("printer_model");
+        if (!model.empty())
+            controller->calibration().set_printer_model(model);
+    }
     PlotterCalibrationDialog dlg(wxGetApp().mainframe, machine, controller->calibration());
     dlg.ShowModal();
 
