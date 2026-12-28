@@ -4,7 +4,10 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 
-$env:PATH = "C:\Strawberry\perl\bin;C:\Strawberry\c\bin;$env:PATH"
+# Perl is required; do not put Strawberry's MinGW lib dir on PATH or CMake
+# will pick libgmp.a / libmpfr.a instead of the MSVC import libraries.
+$env:PATH = "C:\Strawberry\perl\bin;$env:PATH"
+$env:PKG_CONFIG_EXECUTABLE = "C:\Strawberry\perl\bin\pkg-config.bat"
 $env:CMAKE_BUILD_PARALLEL_LEVEL = if ($env:CMAKE_BUILD_PARALLEL_LEVEL) { $env:CMAKE_BUILD_PARALLEL_LEVEL } else { '2' }
 
 $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
