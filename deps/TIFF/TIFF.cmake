@@ -11,4 +11,6 @@ bambustudio_add_cmake_project(TIFF
         -Djbig:BOOL=OFF
         -Dzstd:BOOL=OFF
         -Dpixarlog:BOOL=OFF
+        # tiffgt needs freeglut, which the Windows Build Tools image does not ship.
+        -Dtiff-tools=OFF
 )
