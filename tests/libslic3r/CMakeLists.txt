@@ -53,8 +53,14 @@ endif()
 if (WIN32)
     # MSVC does not pull these transitively the way the macOS link line does.
     target_link_libraries(plotter_tests bcrypt)
-    find_library(PLOTTER_TESTS_GMP NAMES gmp libgmp-10 libgmp)
-    find_library(PLOTTER_TESTS_MPFR NAMES mpfr libmpfr-4 libmpfr)
+    find_library(PLOTTER_TESTS_GMP NAMES libgmp-10 gmp libgmp
+        PATHS ${CMAKE_PREFIX_PATH} "$ENV{CMAKE_PREFIX_PATH}"
+        PATH_SUFFIXES lib
+        NO_DEFAULT_PATH)
+    find_library(PLOTTER_TESTS_MPFR NAMES libmpfr-4 mpfr libmpfr
+        PATHS ${CMAKE_PREFIX_PATH} "$ENV{CMAKE_PREFIX_PATH}"
+        PATH_SUFFIXES lib
+        NO_DEFAULT_PATH)
     if (PLOTTER_TESTS_GMP)
         target_link_libraries(plotter_tests ${PLOTTER_TESTS_GMP})
     endif()
