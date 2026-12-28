@@ -50,6 +50,7 @@ jobs:
         if: steps.deps-cache.outputs.cache-hit != 'true'
         shell: cmd
         run: |
+          cmake --version
           mkdir deps\build
           cd deps\build
           cmake ../ -G "Visual Studio 18 2026" -A x64 -DDESTDIR="./BambuStudio_dep" -DCMAKE_BUILD_TYPE=Release -DDEP_DEBUG=OFF
@@ -63,6 +64,7 @@ jobs:
           cmake .. -G "Visual Studio 18 2026" -A x64 -DBBL_RELEASE_TO_PUBLIC=1 -DBBL_INTERNAL_TESTING=0 -DSLIC3R_BUILD_TESTS=ON -DCMAKE_PREFIX_PATH="%GITHUB_WORKSPACE%\deps\build\BambuStudio_dep\usr\local" -DCMAKE_INSTALL_PREFIX="%GITHUB_WORKSPACE%\install-dir" -DCMAKE_BUILD_TYPE=Release
           cmake --build . --target plotter_tests --config Release -- -m
           cmake --build . --target install --config Release -- -m
+          if exist "C:\Strawberry\c\bin\libiconv-2__.dll" copy /Y "C:\Strawberry\c\bin\libiconv-2__.dll" "%GITHUB_WORKSPACE%\install-dir\libiconv-2__.dll"
 
       - name: Run plotter tests
         shell: pwsh

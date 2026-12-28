@@ -22,9 +22,14 @@ try {
     # Boost.Locale on this Windows toolchain links libiconv. Copy it when the
     # build machine provides the DLL so the portable zip can start.
     foreach ($iconv in @('libiconv-2__.dll', 'libiconv-2.dll')) {
-        $fromInstall = Join-Path $InstallDir $iconv
-        if (Test-Path $fromInstall) {
-            Copy-Item $fromInstall (Join-Path $stage $iconv) -Force
+        $dest = Join-Path $stage $iconv
+        if (Test-Path $dest) { continue }
+        foreach ($root in @($InstallDir, 'C:\Strawberry\c\bin')) {
+            $from = Join-Path $root $iconv
+            if (Test-Path $from) {
+                Copy-Item $from $dest -Force
+                break
+            }
         }
     }
 
